@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.29.1](https://github.com/openai/openai-agents-python/compare/v0.29.0...v0.29.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* avoid repeated output scans when restoring legacy RunState checkpoints ([#6917](https://github.com/openai/openai-agents-python/issues/6917)) ([e027576](https://github.com/openai/openai-agents-python/commit/e027576fac17a1e51113e70948dc03eed2d83309))
+* **deps-dev:** bump coverage from 7.16.1 to 7.16.2 ([#6942](https://github.com/openai/openai-agents-python/issues/6942)) ([126c124](https://github.com/openai/openai-agents-python/commit/126c12448f9828b3ff4ab2f066b85aebfa843af2))
+* **deps:** bump pydantic from 2.14.3 to 2.14.4 ([#6939](https://github.com/openai/openai-agents-python/issues/6939)) ([90d000e](https://github.com/openai/openai-agents-python/commit/90d000e7282d5f735c7b9221eccdd4e8a6922ad6))
+* **deps:** bump python-multipart from 0.0.31 to 0.0.32 ([#6938](https://github.com/openai/openai-agents-python/issues/6938)) ([b5e333c](https://github.com/openai/openai-agents-python/commit/b5e333c537b57609412665a599525c92e379b157))
+* **deps:** update fastapi requirement from &gt;=0.165.0 to &gt;=0.168.1 in /examples/realtime/twilio_sip ([#6935](https://github.com/openai/openai-agents-python/issues/6935)) ([9bf2cae](https://github.com/openai/openai-agents-python/commit/9bf2cae45ed4fecf577b86740f5dcd13d1cd21ce))
+* **deps:** update fastapi requirement in /examples/realtime/twilio_sip ([9bf2cae](https://github.com/openai/openai-agents-python/commit/9bf2cae45ed4fecf577b86740f5dcd13d1cd21ce))
+* **deps:** update openai requirement from &lt;4,&gt;=3.66.0 to &gt;=3.69.1,&lt;4 in /examples/realtime/twilio_sip ([#6936](https://github.com/openai/openai-agents-python/issues/6936)) ([d8e8e59](https://github.com/openai/openai-agents-python/commit/d8e8e59b3d997904e5510af2f52d5eab2bbe06a1))
+* **deps:** update openai requirement in /examples/realtime/twilio_sip ([d8e8e59](https://github.com/openai/openai-agents-python/commit/d8e8e59b3d997904e5510af2f52d5eab2bbe06a1))
+* **deps:** update uvicorn requirement from &gt;=0.56.0 to &gt;=0.57.0 in /examples/realtime/twilio_sip ([#6937](https://github.com/openai/openai-agents-python/issues/6937)) ([6228b6a](https://github.com/openai/openai-agents-python/commit/6228b6a9ac6e7fbdcb2a312ba6c0d091ef6a3dbf))
+* **deps:** update uvicorn requirement in /examples/realtime/twilio_sip ([6228b6a](https://github.com/openai/openai-agents-python/commit/6228b6a9ac6e7fbdcb2a312ba6c0d091ef6a3dbf))
+* derive missing token totals in Chat Completions ([#6952](https://github.com/openai/openai-agents-python/issues/6952)) ([502c000](https://github.com/openai/openai-agents-python/commit/502c000a42e2e1f6a7a05e9ccca6726b4d0ae703))
+* **examples:** Escape terminal controls in LangChain citation output ([#6916](https://github.com/openai/openai-agents-python/issues/6916)) ([9dc181e](https://github.com/openai/openai-agents-python/commit/9dc181e4855a4aed7dc5ac6f578251c134e55561))
+* finish computer disposal on immediate stream cancellation ([#6923](https://github.com/openai/openai-agents-python/issues/6923)) ([a557a08](https://github.com/openai/openai-agents-python/commit/a557a082dc845cc6ad26d85bcbde93a6c31004e0))
+* **handoffs:** honor input filters after tool approval ([#6883](https://github.com/openai/openai-agents-python/issues/6883)) ([e9334da](https://github.com/openai/openai-agents-python/commit/e9334da0585f1d51eedf10ef8ff85818240ff335))
+* preserve compaction rollback history when sessions clear items in place ([#6945](https://github.com/openai/openai-agents-python/issues/6945)) ([e17cff1](https://github.com/openai/openai-agents-python/commit/e17cff1b669da4351f7e9a384c5b2a972a3d9a4a))
+* preserve compressed stream errors in sandbox writes ([#6914](https://github.com/openai/openai-agents-python/issues/6914)) ([1588886](https://github.com/openai/openai-agents-python/commit/1588886688a354c870ff97f3f113fb731d112f38))
+* preserve computer screenshots when filtering model input ([#6919](https://github.com/openai/openai-agents-python/issues/6919)) ([0812e9e](https://github.com/openai/openai-agents-python/commit/0812e9e3fe29e153d9df6ada1aab2d352656b98f))
+* preserve recursive references in singleton allOf schemas ([#6913](https://github.com/openai/openai-agents-python/issues/6913)) ([24ab80c](https://github.com/openai/openai-agents-python/commit/24ab80cc74398f2f926a2ed2aef959723506c1cc))
+* prune orphan calls from normalized handoff replay ([#6950](https://github.com/openai/openai-agents-python/issues/6950)) ([d518626](https://github.com/openai/openai-agents-python/commit/d518626445100047f77616743c2a4943ec6ab3d7))
+* record callback failures on function tool guardrail spans ([#6920](https://github.com/openai/openai-agents-python/issues/6920)) ([288b911](https://github.com/openai/openai-agents-python/commit/288b911dbb99608dfb0302debd4903ba67eacb2b))
+* record callback failures on function tool guardrail spans ([#6924](https://github.com/openai/openai-agents-python/issues/6924)) ([83a2710](https://github.com/openai/openai-agents-python/commit/83a271084d1e378457d7ed92ec492675855bc55c))
+* reduce host memory use for small edits in apply_diff ([#6944](https://github.com/openai/openai-agents-python/issues/6944)) ([6f37546](https://github.com/openai/openai-agents-python/commit/6f37546b009ece01ee6b82b4718d64c5eee2c924))
+* **sandbox:** preserve TLS while draining Docker uploads ([#6912](https://github.com/openai/openai-agents-python/issues/6912)) ([e6211bd](https://github.com/openai/openai-agents-python/commit/e6211bde6ce7ea7df75f8804e3d075c6f556df07))
+* **sandbox:** protect mounted storage during snapshots, resume and cleanupThis ([#6897](https://github.com/openai/openai-agents-python/issues/6897)) ([e215973](https://github.com/openai/openai-agents-python/commit/e2159730a8ae2a4f8cd023c7659265d7559672f5))
+* **sandbox:** render configured paths for nested mounts ([#6908](https://github.com/openai/openai-agents-python/issues/6908)) ([4486360](https://github.com/openai/openai-agents-python/commit/448636098988a22b63223b11909b60840a4bca19))
+* treat Modal PTY stream EOF as normal reader completion ([#6910](https://github.com/openai/openai-agents-python/issues/6910)) ([288829b](https://github.com/openai/openai-agents-python/commit/288829bd4fe868aa6b84686c0e2616426130e75f))
+* unlink UnixLocal workspace symlinks without deleting their targets ([#6915](https://github.com/openai/openai-agents-python/issues/6915)) ([657a530](https://github.com/openai/openai-agents-python/commit/657a530d63596d5ad02187009b6eff6365ac87ff))
+
 ## [0.29.0](https://github.com/openai/openai-agents-python/compare/v0.28.0...v0.29.0) (2026-12-21)
 
 
