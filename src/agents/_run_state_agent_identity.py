@@ -417,6 +417,13 @@ def _agent_identity_signature(agent: Agent[Any]) -> str:
         ),
     }
 
+    if binding := agent._component_plan.skills:
+        signature["skill_tools"] = sorted(tool.name for tool in binding.tools)
+        # Only the ordinal derived from this ordering is persisted, never the skill snapshot.
+        signature["skills"] = sorted(
+            (s.source, s.name, s.description, s.markdown) for s in agent.skills
+        )
+
     default_manifest = getattr(agent, "default_manifest", None)
     if default_manifest is not None:
         signature["default_manifest"] = _normalize_capability_identity_value(default_manifest)
@@ -488,10 +495,14 @@ def _has_legacy_hook_identity_ambiguity(initial_agent: Agent[Any]) -> bool:
 
 
 def _has_ambiguous_hook_identities(initial_agent: Agent[Any]) -> bool:
-    """Whether removing hook state leaves an owner dependent on traversal order."""
+    """Whether a hook or component observer would be selected by traversal order."""
     ambiguous = _get_ambiguous_agent_ids(initial_agent)
     return any(
-        id(agent) in ambiguous and agent.hooks is not None and not callable(agent.hooks)
+        id(agent) in ambiguous
+        and (
+            (agent.hooks is not None and not callable(agent.hooks))
+            or bool(agent._component_plan.observers)
+        )
         for agent in _iter_agent_graph(initial_agent)
     )
 

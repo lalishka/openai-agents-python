@@ -2263,7 +2263,7 @@ class RunState(Generic[TContext, TAgent]):
 
         Raises:
             UserError: If required state (agent, context) is missing, same-name agents
-                cannot be distinguished without hook instance attributes, or saving
+                cannot be distinguished without hook or observer state, or saving
                 would lose information needed to finish an interrupted response. For
                 indistinguishable agents, use unique names before starting the run.
         """
@@ -2283,7 +2283,7 @@ class RunState(Generic[TContext, TAgent]):
             self._starting_agent
         ):
             raise UserError(
-                "RunState cannot distinguish same-name agents without hook instance state. "
+                "RunState cannot distinguish same-name agents with hooks or observers. "
                 "Use unique agent names before starting a persistable run."
             )
 
@@ -3284,7 +3284,7 @@ def _checkpoint_invocations(response: ProcessedResponse, agent: Agent[Any]) -> I
 
     # Restore resolves actions before a sandbox supplies its tools. Discovery and
     # conditional enablement can also omit a tool on that one lookup.
-    tools = agent.tools
+    tools = agent._local_tools()
     fixed_functions = {
         get_function_tool_lookup_key_for_tool(tool)
         for tool in tools
@@ -4796,7 +4796,7 @@ async def _build_run_state_from_json(
 
     if _has_ambiguous_hook_identities(initial_agent):
         raise validation_error_factory(
-            "RunState cannot distinguish same-name agents without hook instance state. "
+            "RunState cannot distinguish same-name agents with hooks or observers. "
             "Use unique agent names before starting a persistable run.",
             UserError,
         )
@@ -6310,7 +6310,7 @@ _TRUSTED_RUN_STATE_ERROR_MESSAGES = frozenset(
         ),
         "Run state agent not found in agent map",
         (
-            "RunState cannot distinguish same-name agents without hook instance state. "
+            "RunState cannot distinguish same-name agents with hooks or observers. "
             "Use unique agent names before starting a persistable run."
         ),
         (

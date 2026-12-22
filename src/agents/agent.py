@@ -11,11 +11,13 @@ from dataclasses import dataclass, field
 from functools import wraps
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeAlias, cast
 
+from openai import NOT_GIVEN, NotGiven
 from openai.types.responses.response_prompt_param import ResponsePromptParam
 from pydantic import BaseModel, TypeAdapter, ValidationError
 from typing_extensions import NotRequired, TypedDict
 
 from . import _debug
+from ._config_coercion import coerce_dataclass_config
 from ._tool_identity import get_tool_approval_item_call_id
 from .agent_output import AgentOutputSchemaBase
 from .agent_tool_input import (
@@ -33,6 +35,13 @@ from .agent_tool_state import (
     record_agent_tool_run_result,
     set_agent_tool_state_scope,
 )
+from .components._plan import (
+    ComponentPlan,
+    ExperimentalAgentConfig,
+    resolve_components,
+    snapshot_experimental,
+)
+from .components._skills import Skill
 from .exceptions import ModelBehaviorError, UserError
 from .guardrail import InputGuardrail, OutputGuardrail
 from .handoffs import Handoff
@@ -234,6 +243,18 @@ class AgentBase(Generic[TContext]):
     """Configuration for MCP servers."""
 
     def __setattr__(self, name: str, value: Any) -> None:
+        if name in ("skills", "experimental") and isinstance(self, Agent):
+            if name in self.__dict__:
+                raise AttributeError(f"Use agent.clone({name}=...) to replace {name}.")
+            if name == "skills":
+                if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
+                    raise TypeError("Agent skills must be a sequence.")
+                value = tuple(
+                    coerce_dataclass_config(item, Skill, parameter_name="skills[]")
+                    for item in value
+                )
+            else:
+                value = snapshot_experimental(value)
         if name == "tools":
             from .run_internal.agent_tool_configuration import assign_agent_tools
 
@@ -241,10 +262,15 @@ class AgentBase(Generic[TContext]):
         else:
             object.__setattr__(self, name, value)
 
+    def _local_tools(self, snapshot: Sequence[Tool] | None = None) -> Sequence[Tool]:
+        return self.tools if snapshot is None else snapshot
+
     async def _get_mcp_tool_reserved_names(
         self, run_context: RunContextWrapper[TContext]
     ) -> set[str]:
-        reserved_tool_names = {tool.name for tool in self.tools if isinstance(tool, FunctionTool)}
+        reserved_tool_names = {
+            tool.name for tool in self._local_tools() if isinstance(tool, FunctionTool)
+        }
 
         snapshot = _mcp_handoff_snapshot.get()
         if snapshot is not None and snapshot[0] is self:
@@ -256,7 +282,9 @@ class AgentBase(Generic[TContext]):
             if isinstance(attr, bool):
                 return attr
             _raise_if_stopped()
-            res = attr(run_context, self)
+            from ._public_agent import get_public_agent
+
+            res = attr(run_context, get_public_agent(self))
             if inspect.isawaitable(res):
                 return bool(await res)
             return bool(res)
@@ -315,7 +343,7 @@ class AgentBase(Generic[TContext]):
 
         _raise_if_stopped()
         register_agent_tool_configuration(get_public_agent(self))
-        tools = snapshot_agent_tools(self)
+        tools = self._local_tools(snapshot_agent_tools(self))
         mcp_tools = await self.get_mcp_tools(run_context)
 
         async def _check_tool_enabled(tool: Tool) -> bool:
@@ -338,6 +366,8 @@ class AgentBase(Generic[TContext]):
             if ok
         ]
         all_tools: list[Tool] = prune_orphaned_tool_search_tools([*mcp_tools, *enabled])
+        if isinstance(self, Agent) and self._component_plan.skills:
+            self._component_plan.check_tools(mcp_tools)
         _validate_codex_tool_name_collisions(all_tools)
         snapshot_agent_tools(get_public_agent(self))
         return all_tools
@@ -452,6 +482,12 @@ class Agent(AgentBase, Generic[TContext]):
     """Whether to reset the tool choice to the default value after a tool has been called. Defaults
     to True. This ensures that the agent doesn't enter an infinite loop of tool usage."""
 
+    skills: Sequence[Skill] = field(default=(), kw_only=True)
+    """Direct Markdown skills. Use clone(skills=...) to change the snapshot."""
+
+    experimental: ExperimentalAgentConfig | None = field(default=None, kw_only=True)
+    """Optional experimental settings. Use clone(experimental=...) to replace the snapshot."""
+
     if TYPE_CHECKING:
 
         def __init__(
@@ -483,6 +519,9 @@ class Agent(AgentBase, Generic[TContext]):
                 | ToolsToFinalOutputFunction
             ) = "run_llm_again",
             reset_tool_choice: bool = True,
+            *,
+            skills: Sequence[Skill | dict[str, Any]] = (),
+            experimental: ExperimentalAgentConfig | None = None,
         ) -> None: ...
 
     def __post_init__(self):
@@ -606,8 +645,34 @@ class Agent(AgentBase, Generic[TContext]):
                 f"got {type(self.reset_tool_choice).__name__}"
             )
 
-    def clone(self, **kwargs: Any) -> Agent[TContext]:
+        components = self.experimental.get("components", ()) if self.experimental else ()
+        self._component_plan: ComponentPlan = resolve_components(self.skills, components)
+        self._validate_component_bindings()
+
+    def _validate_component_bindings(self) -> None:
+        self._component_plan.check_tools(self.tools)
+        if self._component_plan.skills:
+            self._component_plan.check_handoffs(
+                item.tool_name
+                for item in self.handoffs
+                if isinstance(item, Handoff) and item.is_enabled is True
+            )
+
+    def _local_tools(self, snapshot: Sequence[Tool] | None = None) -> Sequence[Tool]:
+        configured = super()._local_tools(snapshot)
+        binding = self._component_plan.skills
+        if binding is None:
+            return configured
+        self._component_plan.check_tools(configured)
+        return (*configured, *binding.tools)
+
+    def clone(
+        self, *, experimental: ExperimentalAgentConfig | None | NotGiven = NOT_GIVEN, **kwargs: Any
+    ) -> Agent[TContext]:
         """Make a copy of the agent, with the given arguments changed.
+        Omit `experimental` to retain the settings, supply a replacement dictionary, or
+        pass `experimental=None` to clear them. Direct skills default to Full discovery.
+
         Notes:
             - Uses `dataclasses.replace`, which performs a **shallow copy** and never copies a
               list attribute such as `tools`, `handoffs`, `mcp_servers`, `input_guardrails`, or
@@ -626,6 +691,8 @@ class Agent(AgentBase, Generic[TContext]):
             new_agent = agent.clone(instructions="New instructions")
             ```
         """
+        if not isinstance(experimental, NotGiven):
+            kwargs["experimental"] = experimental
         inherit_implicit_settings = (
             "model_settings" not in kwargs and self._uses_implicit_model_settings()
         )
@@ -1201,6 +1268,13 @@ class Agent(AgentBase, Generic[TContext]):
         return run_agent_tool
 
     async def get_system_prompt(self, run_context: RunContextWrapper[TContext]) -> str | None:
+        prompt = await self._resolve_instructions(run_context)
+        if self._component_plan.sandbox_tools is not None:
+            # The sandbox places the listing before its capability and workspace sections.
+            return prompt
+        return self._component_plan.append_instructions(prompt)
+
+    async def _resolve_instructions(self, run_context: RunContextWrapper[TContext]) -> str | None:
         if isinstance(self.instructions, str):
             return self.instructions
         elif callable(self.instructions):

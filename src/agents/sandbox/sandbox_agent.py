@@ -16,6 +16,8 @@ from .types import User
 if TYPE_CHECKING:
     from ..agent import MCPConfig, StopAtTools, ToolsToFinalOutputFunction
     from ..agent_output import AgentOutputSchemaBase
+    from ..components._plan import ExperimentalAgentConfig
+    from ..components._skills import Skill
     from ..guardrail import InputGuardrail, OutputGuardrail
     from ..handoffs import Handoff
     from ..lifecycle import AgentHooks
@@ -58,9 +60,6 @@ class SandboxAgent(Agent[TContext]):
     """User identity used for model-facing sandbox tools such as shell, file reads, and patches."""
 
     _sandbox_concurrency_guard: object | None = field(default=None, init=False, repr=False)
-    _sandbox_capability_tools: list[Tool] | None = field(
-        default=None, init=False, repr=False, compare=False
-    )
 
     if TYPE_CHECKING:
 
@@ -104,14 +103,26 @@ class SandboxAgent(Agent[TContext]):
             ) = None,
             capabilities: Sequence[Capability] = ...,
             run_as: User | dict[str, Any] | str | None = None,
+            *,
+            skills: Sequence[Skill | dict[str, Any]] = (),
+            experimental: ExperimentalAgentConfig | None = None,
         ) -> None: ...
 
     async def get_all_tools(self, run_context: RunContextWrapper[TContext]) -> list[Tool]:
-        if self._sandbox_capability_tools is not None:
+        if self._component_plan.sandbox_tools is not None:
             # Refresh application tools without recreating the session-bound capability tools.
             public_agent = get_public_agent(self)
-            self.tools = [*public_agent.tools, *self._sandbox_capability_tools]
+            self.tools = [*public_agent.tools, *self._component_plan.sandbox_tools]
         return await super().get_all_tools(run_context)
+
+    def _validate_component_bindings(self) -> None:
+        super()._validate_component_bindings()
+        if self._component_plan.skills:
+            from .capabilities import Skills
+
+            for capability in self.capabilities:
+                if isinstance(capability, Skills):
+                    self._component_plan.check_workspace_names(s.name for s in capability.skills)
 
     def __post_init__(self) -> None:
         super().__post_init__()

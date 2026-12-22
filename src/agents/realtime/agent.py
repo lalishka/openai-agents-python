@@ -24,6 +24,7 @@ RealtimeRunHooks = RunHooksBase[TContext, "RealtimeAgent[TContext]"]
 """Run hooks for `RealtimeAgent`s."""
 
 
+# TODO: Reuse the skill loader. Sync prompts and tools on startup, handoffs and update_agent().
 @dataclass
 class RealtimeAgent(AgentBase, Generic[TContext]):
     """A specialized agent instance that is meant to be used within a `RealtimeSession` to build

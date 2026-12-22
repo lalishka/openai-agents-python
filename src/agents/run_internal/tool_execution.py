@@ -631,7 +631,7 @@ async def resolve_enabled_function_tools(
             return bool(await result)
         return bool(result)
 
-    function_tools = [tool for tool in agent.tools if isinstance(tool, FunctionTool)]
+    function_tools = [tool for tool in agent._local_tools() if isinstance(tool, FunctionTool)]
     if not function_tools:
         return []
 
@@ -1751,7 +1751,9 @@ class _FunctionToolBatchExecutor:
         )
         enabled_function_tool_ids = {id(tool) for tool in self.available_function_tools}
         configured_function_tool_ids = {
-            id(tool) for tool in self.execution_agent.tools if isinstance(tool, FunctionTool)
+            id(tool)
+            for tool in self.execution_agent._local_tools()
+            if isinstance(tool, FunctionTool)
         }
         for tool_run in self.tool_runs:
             function_tool = tool_run.function_tool
@@ -2251,6 +2253,10 @@ class _FunctionToolBatchExecutor:
                 )
 
             raise_if_input_guardrail_rejected()
+            if not is_nested_continuation:
+                self.execution_agent._component_plan.notify(
+                    "start", self.public_agent.name, func_tool, tool_context.tool_call_id
+                )
             invoke_task = _create_callback_task(
                 self._invoke_tool_and_run_post_invoke(
                     outer_task=outer_task,
@@ -2413,6 +2419,9 @@ class _FunctionToolBatchExecutor:
         custom_data = merge_custom_data(tool_context._custom_data, extracted_custom_data)
         if custom_data:
             output_item.custom_data = custom_data
+        self.execution_agent._component_plan.notify(
+            "end", self.public_agent.name, func_tool, tool_context.tool_call_id
+        )
         await gather_with_cancel(
             self.hooks.on_tool_end(tool_context, self.public_agent, func_tool, final_result),
             (
